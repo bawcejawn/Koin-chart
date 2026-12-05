@@ -51,7 +51,13 @@
     return j.result;
   }
   const hex = v => '0x' + BigInt(v).toString(16);
-  const ethCall = (to, data, from, value) => rpc('eth_call', [Object.assign({ to, data }, from ? { from } : {}, value ? { value: hex(value) } : {}), 'latest']);
+  // AB-058: while a swap is being sent (the wallet was just checked to be on Ethereum mainnet), the fresh quote and
+  // the simulation go through the wallet's own node, not the public one; a refusal there is a refusal (no fall-back)
+  let VIA_WALLET = false;
+  const ethCall = (to, data, from, value) => {
+    const p = [Object.assign({ to, data }, from ? { from } : {}, value ? { value: hex(value) } : {}), 'latest'];
+    return VIA_WALLET && window.ethereum ? window.ethereum.request({ method: 'eth_call', params: p }).catch(e => { const x = new Error(e && e.message || 'call failed'); const d = e && e.data; x.data = typeof d === 'string' ? d : d && typeof d.data === 'string' ? d.data : undefined; throw x; }) : rpc('eth_call', p);
+  };
   const fmt = (raw, dec, max = 6) => { const x = Number(raw) / 10 ** dec; return x.toLocaleString(undefined, { maximumFractionDigits: x >= 1000 ? 2 : max }); };
   // exact text for an input box (never "5e-7", never rounded past the raw amount)
   const rawStr = (x, dec = 8) => { x = BigInt(x || 0); const neg = x < 0n; if (neg) x = -x; const d = 10n ** BigInt(dec), i = x / d, f = (x % d).toString().padStart(Number(dec), '0').replace(/0+$/, ''); return (neg ? '-' : '') + i + (f ? '.' + f : ''); };
@@ -215,6 +221,7 @@
 
   // ---------- UI ----------
   let FROM = 'ETH', TO = 'vKOIN', Q = null, seq = 0, timer = null;
+  let SHOWN = null; // the quote on screen: { from, to, amt, min } (AB-058: the swap never signs a lower minimum without asking)
   const slipBps = () => BigInt(Math.round(Math.min(20, Math.max(0.1, +($('slip') && $('slip').value) || 0.5)) * 100));
   const opts = (list, sel) => list.map(s => `<option ${s === sel ? 'selected' : ''}>${s}</option>`).join('');
   // Swaps here are always vKOIN <-> ETH, USDT or USDC, so "You get" only lists what works with "You pay"
@@ -235,9 +242,10 @@
     try {
       const q = await bestQuote(FROM, TO, amt);
       if (my !== seq) return;
-      if (!q) { $('eInfo').innerHTML = '<span>Route</span><b class="warn">No route right now</b>'; return; }
+      if (!q) { SHOWN = null; $('eInfo').innerHTML = '<span>Route</span><b class="warn">No route right now</b>'; return; }
       Q = q;
       const min = q.out * (10000n - slipBps()) / 10000n;
+      SHOWN = { from: FROM, to: TO, amt, slip: slipBps(), min };
       if (EDIT !== 'out' || document.activeElement !== $('eOut')) $('eOut').value = rawStr(q.out, T[TO].dec);
       const legs = q.best.map(l => (l.v === 3 ? `${l.path.join(' → ')} <span class="mute">(Uniswap v3)</span>` : `${legIn(l)} → ${legOut(l)} <span class="mute">(Uniswap v4, 1%)</span>`)).join(', then ');
       $('eInfo').innerHTML = `<span>Route</span><b style="white-space:normal;text-align:right">${legs}</b>
@@ -252,7 +260,7 @@
         $('eGo').disabled = tooLow;
         $('eGo').textContent = !ACC ? 'Connect MetaMask' : tooLow ? (FROM === 'ETH' && amt <= have ? 'Leave some ETH for network cost' : `Not enough ${FROM}`) : `Swap ${FROM} → ${TO}`;
       }
-    } catch (e) { if (my === seq) $('eInfo').innerHTML = `<span>Route</span><b class="warn">${esc(e.shortMessage || e.message || e)}</b>`; }
+    } catch (e) { if (my === seq) SHOWN = null; if (my === seq) $('eInfo').innerHTML = `<span>Route</span><b class="warn">${esc(e.shortMessage || e.message || e)}</b>`; }
   }
   const schedule = () => { EDIT = 'in'; clearTimeout(timer); timer = setTimeout(render, 450); };
   // typed "You get": work out what to pay (Uniswap quotes, fee included), then quote that normally. The swap is
@@ -304,11 +312,20 @@
     if (!/^0x[0-9a-fA-F]{40}$/.test(CFG.ethFeeTo || '')) throw new Error('Ethereum swaps are not open yet.');
     await mainnet();
     const amt = toRaw($('eIn').value, T[FROM].dec);
-    const q = await bestQuote(FROM, TO, amt); // fresh quote at the moment you press Swap
+    const seen = SHOWN;
+    if (!seen || seen.from !== FROM || seen.to !== TO || seen.amt !== amt || seen.slip !== slipBps()) { await render(); throw new Error('The quote on screen was not up to date. Check the new "Minimum you get", then press Swap again. Nothing was sent.'); }
+    try { await swapNow(amt, seen); } finally { VIA_WALLET = false; }
+  }
+  // reads through the wallet's node only for the fresh quote and the simulation, right after checking its network
+  const viaWallet = async f => { if ((await eth('eth_chainId')) !== '0x1') throw new Error('MetaMask is no longer on Ethereum Mainnet. Nothing more was sent. Switch back to Ethereum Mainnet and press the button again.'); VIA_WALLET = true; try { return await f(); } finally { VIA_WALLET = false; } };
+  async function swapNow(amt, seen) {
+    const q = await viaWallet(() => bestQuote(FROM, TO, amt)); // fresh quote at the moment you press Swap, through the wallet's node
     if (!q) throw new Error('No route right now.');
     const have = await balanceOf(FROM);
     if (have < amt) throw new Error(`Not enough ${FROM}: you have ${fmt(have, T[FROM].dec)}.`);
     const min = q.out * (10000n - slipBps()) / 10000n;
+    // AB-058: never sign a lower minimum than the one shown without asking again
+    if (min < seen.min) { await render(); throw new Error(`The price moved: you would now get at least ${fmt(min, T[TO].dec, 8)} ${TO} instead of ${fmt(seen.min, T[TO].dec, 8)}. Check the new minimum, then press Swap again. Nothing was sent.`); }
     const step = t => { $('eSteps').innerHTML = t; };
     const ethIn = FROM === 'ETH';
     const failed = (r, what) => { if (r.ok === false) throw new Error(`${what} did not go through. Nothing was swapped.`); };
@@ -334,11 +351,11 @@
     const data = AB.call(SEL.execute, ['bytes', 'bytes[]', 'uint256'], [plan.commands, plan.inputs, deadline]);
     // simulate first: if it would fail, stop here (nothing sent, nothing spent)
     step('Checking the swap with a simulation…');
-    try { await ethCall(C.UR, data, ACC, value); }
+    try { await viaWallet(() => ethCall(C.UR, data, ACC, value)); }
     catch (e) { step(''); throw new Error('The swap would fail right now (' + (AB.reason(e.data) || 'reverted') + '). Nothing was sent. Try again, or raise the slippage limit.'); }
     step(`${ethIn ? '' : 'Step 3 of 3: '}swap ${fmt(amt, T[FROM].dec)} ${FROM} for at least ${fmt(min, T[TO].dec, 8)} ${TO}. Confirm in MetaMask…`);
     const r = await sendTx(C.UR, data, value);
-    const link = `<a href="https://etherscan.io/tx/${r.hash}" target="_blank" rel="noopener">View on Etherscan</a>`;
+    const link = /^0x[0-9a-fA-F]{64}$/.test(String(r.hash)) ? `<a href="https://etherscan.io/tx/${r.hash}" target="_blank" rel="noopener">View on Etherscan</a>` : esc(String(r.hash).slice(0, 80)); // AB-059: the wallet's answer is not trusted as HTML
     step(r.ok === true ? `Done: swapped ${fmt(amt, T[FROM].dec)} ${FROM} → ${TO}. ${link}` : r.ok === false ? `The swap did not go through (the price moved past your limit). Nothing was traded except network cost. ${link}` : `Sent; still waiting for Ethereum to confirm. ${link}`);
     if (r.ok && window.AFP && AFP.toast) AFP.toast('Ethereum swap confirmed', 'ok');
     $('eIn').value = ''; await bal(); render();
