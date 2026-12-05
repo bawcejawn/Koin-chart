@@ -48,7 +48,7 @@ test('"Send prepared upgrade" pins the pool build in the repo', () => {
   const built = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'contracts', 'pool', 'build', 'release', 'pool.wasm'))).digest('hex');
   assert.match(js, new RegExp(`const POOL_WASM_SHA256 = '${built}';`));
   // (audit round 3: one send flow for the pool and the Baskets contract; the pool target names the pool build)
-  assert.match(js, /AFPPrepared\.checkPrepared\(await fileObj\.text\(\), \{[^}]*wasmSha256: tgt\.wasm \}\)/);
+  assert.match(js, /AFPPrepared\.checkPrepared\(await fileObj\.text\(\), \{[^}]*wasmSha256: tgt\.wasm, abi: tgt\.abi \}\)/); // AB-053: and the build's ABI
   assert.match(js, /const POOL_TARGET = \(\) => \(\{ contract: CONTRACT, kinds: \['upgrade', 'reupload'\], wasm: POOL_WASM_SHA256,/);
   assert.match(js, /async function doSendPrepared\(fileObj, tgt = POOL_TARGET\(\)\)/);
 });

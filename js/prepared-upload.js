@@ -34,9 +34,16 @@
     else { try { if ((await want.rebuildId(tx)) !== tx.id) no('The transaction id does not match the operations in the file.'); } catch (e) { no('The file\'s transaction can not be read.'); } }
     if (!Array.isArray(tx.signatures) || tx.signatures.length !== 1) no('The file must carry exactly one signature (the contract key\'s).');
     let sha = '';
-    const u = tx.operations.length === 1 && tx.operations[0].upload_contract;
-    if (!u) no('The file must hold exactly one code upload and nothing else.');
+    const op0 = tx.operations.length === 1 && tx.operations[0];
+    const u = op0 && op0.upload_contract;
+    if (!u || Object.keys(op0).length !== 1) no('The file must hold exactly one code upload and nothing else.');
     else {
+      // AB-053: the upload's ABI (what explorers and wallets show for the contract) must be exactly the page's copy of
+      // the build's ABI, as deploy.js writes it (JSON.stringify of build/*-abi.json), and the upload has no other fields
+      const extra = Object.keys(u).filter(k => !['contract_id', 'bytecode', 'abi', 'authorizes_call_contract', 'authorizes_transaction_application', 'authorizes_upload_contract'].includes(k));
+      if (extra.length) no('The upload carries fields this page does not expect (' + extra.slice(0, 3).join(', ').slice(0, 60) + ').');
+      if (typeof want.abi !== 'string' || !want.abi) no('This page can not check the upload\'s ABI.');
+      else if (u.abi !== want.abi) no('The upload\'s ABI (the method list explorers and wallets show) is not the ' + what + ' build\'s ABI.');
       if (u.contract_id !== want.contract) no('The upload is for another contract.');
       if (!(u.authorizes_call_contract && u.authorizes_upload_contract && u.authorizes_transaction_application)) no('The upload does not switch all three permission flags on.');
       try { sha = await sha256Hex(fromB64url(u.bytecode)); } catch (e) { no('The code in the file can not be read.'); }

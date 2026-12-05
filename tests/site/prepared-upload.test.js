@@ -35,7 +35,7 @@ async function file(edit = async () => {}) {
 }
 // for an edit that changes the operations or the header: build and sign the transaction again so its id is consistent
 const resign = async (f, ops, header) => { f.transaction = await prep(ops, header); };
-const want = { owner: OWNER, contract: POOL, nonce: NONCE, chainId: CHAIN, rebuildId };
+const want = { owner: OWNER, contract: POOL, nonce: NONCE, chainId: CHAIN, rebuildId, abi: '{}' }; // abi: the ABI text the fixture upload carries (AB-053)
 
 test('a good upgrade file passes and shows the fingerprint', async () => {
   const r = await checkPrepared(await file(), want);
@@ -224,4 +224,24 @@ test('a Baskets upgrade file is refused by the pool button, and a pool file by t
   }
   const other = await checkPrepared(await file(f => { f.what = 'baskets-upgrade'; f.contract = OTHER; }), { ...want, kinds: ['baskets-upgrade'], name: 'Baskets' });
   assert.ok(other.errors.some(e => /not the Baskets contract/.test(e)), other.errors.join(' | '));
+});
+
+test('AB-053: a file whose upload has another ABI, or extra fields, is refused; a page without the ABI refuses too', async () => {
+  const other = await checkPrepared(await file(), { ...want, abi: '{"methods":{}}' });
+  assert.ok(!other.ok && other.errors.some(e => /ABI/.test(e)));
+  const none = await checkPrepared(await file(), { ...want, abi: undefined });
+  assert.ok(!none.ok && none.errors.some(e => /ABI/.test(e)));
+});
+
+test('AB-053: the owner page passes its own copy of the pool and Baskets ABI to the check', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'pools.js'), 'utf8');
+  assert.match(src, /POOL_TARGET = \(\) => \(\{[^\n]*abi: JSON\.stringify\(window\.POOL_ABI\)/);
+  assert.match(src, /BASKETS_TARGET = \(\) => \(\{[^\n]*abi: JSON\.stringify\(window\.BASKETS_ABI\)/);
+  assert.match(src, /wasmSha256: tgt\.wasm, abi: tgt\.abi \}/);
+  // deploy.js writes JSON.stringify(build ABI): the page copies are generated from the same files
+  const pool = require(path.join(__dirname, '..', '..', 'contracts', 'pool', 'build', 'pool-abi.json'));
+  const pageText = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'poolabi.js'), 'utf8');
+  assert.ok(pageText.includes(JSON.stringify(pool)), 'js/poolabi.js holds exactly JSON.stringify(pool-abi.json)');
+  const bk = require(path.join(__dirname, '..', '..', 'contracts', 'baskets', 'build', 'baskets-abi.json'));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'basketsabi.js'), 'utf8').includes(JSON.stringify(bk)), 'js/basketsabi.js holds exactly JSON.stringify(baskets-abi.json)');
 });

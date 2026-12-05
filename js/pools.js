@@ -482,10 +482,10 @@
   const POOL_WASM_SHA256 = 'a8cf1a548de1750484714fa2d55fe87eaf651f336c5766f2a7dbde0800638c7f';
   // Baskets (audit round 3): the same flow for an upgrade of the Baskets contract (contracts/baskets/deploy.js upgrade)
   const bkC = () => new Contract({ id: CFG.baskets, abi: window.BASKETS_ABI, provider });
-  const POOL_TARGET = () => ({ contract: CONTRACT, kinds: ['upgrade', 'reupload'], wasm: POOL_WASM_SHA256, name: 'pool',
+  const POOL_TARGET = () => ({ contract: CONTRACT, kinds: ['upgrade', 'reupload'], wasm: POOL_WASM_SHA256, name: 'pool', abi: JSON.stringify(window.POOL_ABI),
     window: async () => { const up = (await pool.functions.get_upgrade()).result || {}, now = Date.now(); return !!Number(up.announced_at || 0) && !up.cancelled && now >= Number(up.allowed_from) && now <= Number(up.allowed_until); },
     owner: async () => OWNER, announce: 'Announce upgrade' });
-  const BASKETS_TARGET = () => ({ contract: CFG.baskets, kinds: ['baskets-upgrade'], wasm: BASKETS_WASM_SHA256, name: 'Baskets',
+  const BASKETS_TARGET = () => ({ contract: CFG.baskets, kinds: ['baskets-upgrade'], wasm: BASKETS_WASM_SHA256, name: 'Baskets', abi: JSON.stringify(window.BASKETS_ABI),
     window: async () => { const up = (await bkC().functions.get_upgrade()).result || {}; return !!Number(up.announced_at || 0) && Date.now() <= Number(up.allowed_until); },
     owner: async () => ((await bkC().functions.get_settings()).result || {}).owner, announce: 'Announce Baskets upgrade' });
   async function doSendPrepared(fileObj, tgt = POOL_TARGET()) {
@@ -495,7 +495,7 @@
     if (W.busy) throw new Error('Another transaction is still in progress.');
     if (fileObj.size > 2e6) throw new Error('That file is too big to be a prepared upgrade.');
     const [nonce, chainId] = await Promise.all([provider.getNextNonce(W.address), provider.getChainId()]);
-    const r = await window.AFPPrepared.checkPrepared(await fileObj.text(), { owner: W.address, contract: tgt.contract, kinds: tgt.kinds, name: tgt.name, nonce, chainId, rebuildId, wasmSha256: tgt.wasm });
+    const r = await window.AFPPrepared.checkPrepared(await fileObj.text(), { owner: W.address, contract: tgt.contract, kinds: tgt.kinds, name: tgt.name, nonce, chainId, rebuildId, wasmSha256: tgt.wasm, abi: tgt.abi });
     if (!r.ok) throw new Error('Not sent. ' + r.errors.join(' '));
     // the contract only accepts the upload inside the announced window: check before the owner signs (else mana is wasted)
     if (!(await tgt.window())) throw new Error(`Not sent. The upload window is not open: press "${tgt.announce}" first (then get a fresh file from deploy.js).`);
