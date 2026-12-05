@@ -20,8 +20,16 @@
   // Cyrillic and Greek capitals and small letters that look like Latin ones ("КОIN" with a Cyrillic К and О) are read as
   // the Latin letter first, and full-width letters are folded by NFKC, so those copies are caught too
   const CONF = { 'а': 'a', 'в': 'b', 'е': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's',
-    'α': 'a', 'β': 'b', 'ε': 'e', 'ζ': 'z', 'η': 'h', 'ι': 'i', 'κ': 'k', 'μ': 'm', 'ν': 'n', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'y', 'χ': 'x', 'ı': 'i' };
-  const look = s => String(s || '').normalize('NFKC').toLowerCase().replace(/./gu, c => CONF[c] || c)
+    'α': 'a', 'β': 'b', 'ε': 'e', 'ζ': 'z', 'η': 'h', 'ι': 'i', 'κ': 'k', 'μ': 'm', 'ν': 'n', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'y', 'χ': 'x', 'ı': 'i',
+    // AB-059: Latin small capitals, Cherokee capitals (read before lower-casing) and Armenian letters that look Latin
+    'ᴀ': 'a', 'ʙ': 'b', 'ᴄ': 'c', 'ᴅ': 'd', 'ᴇ': 'e', 'ꜰ': 'f', 'ɢ': 'g', 'ʜ': 'h', 'ɪ': 'i', 'ᴊ': 'j', 'ᴋ': 'k', 'ʟ': 'l', 'ᴍ': 'm', 'ɴ': 'n', 'ᴏ': 'o', 'ᴘ': 'p', 'ʀ': 'r', 'ꜱ': 's', 'ᴛ': 't', 'ᴜ': 'u', 'ᴠ': 'v', 'ᴡ': 'w', 'ʏ': 'y', 'ᴢ': 'z',
+    'Ꭺ': 'a', 'Ᏼ': 'b', 'Ꮯ': 'c', 'Ꭰ': 'd', 'Ꭼ': 'e', 'Ꮐ': 'g', 'Ꮋ': 'h', 'Ꭵ': 'i', 'Ꭻ': 'j', 'Ꮶ': 'k', 'Ꮮ': 'l', 'Ꮇ': 'm', 'Ꮲ': 'p', 'Ꮪ': 's', 'Ꭲ': 't', 'Ꮩ': 'v', 'Ꮃ': 'w', 'Ꮓ': 'z', 'Ꭴ': 'u', 'Ꮢ': 'r',
+    'օ': 'o', 'Օ': 'o', 'ս': 'u', 'Ս': 'u', 'ո': 'n', 'հ': 'h', 'ց': 'g', 'զ': 'q', 'Լ': 'l',
+    'Ⴝ': 's', // Georgian
+    // Cherokee small letters (what the capitals above become after lower-casing)
+    'ꭺ': 'a', 'ᏼ': 'b', 'ꮯ': 'c', 'ꭰ': 'd', 'ꭼ': 'e', 'ꮐ': 'g', 'ꮋ': 'h', 'ꭵ': 'i', 'ꭻ': 'j', 'ꮶ': 'k', 'ꮮ': 'l', 'ꮇ': 'm', 'ꮲ': 'p', 'ꮪ': 's', 'ꭲ': 't', 'ꮩ': 'v', 'ꮃ': 'w', 'ꮓ': 'z', 'ꭴ': 'u', 'ꮢ': 'r' };
+  // NFKD + dropping accent marks: 'ỌỊ' reads as 'OI' (not stripped to nothing)
+  const look = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').replace(/./gu, c => CONF[c] || c).toLowerCase().replace(/./gu, c => CONF[c] || c)
     .replace(/[^a-z0-9]/g, '').replace(/0/g, 'o').replace(/[1l]/g, 'i');
   // Why a token must never be traded, or null. t = {sym, id, official, listed}; trusted = [{sym, id}] the official
   // tokens and KoinDX's token list. A token on neither list that reads like a trusted token's symbol (a fake "KOIN",

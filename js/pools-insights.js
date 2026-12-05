@@ -129,7 +129,7 @@
     } catch (e) { box.innerHTML = '<tr><td colspan="6" class="empty">Could not read the pools right now. Try again in a moment.</td></tr>'; console.warn('lookup', e); }
     finally { btn.disabled = false; }
   }
-  if (window.AFP_TEST) window.AFPLookupTest = { checkAddress, positionRows, readShares };
+  if (window.AFP_TEST === true) window.AFPLookupTest = { checkAddress, positionRows, readShares };
 
   // ---------------- Who provides liquidity (read only) ----------------
   // Every deposit or withdrawal leaves a pool.liquidity_event naming the wallet, and (from pool v4) every move of shares
@@ -224,7 +224,7 @@
     } catch (e) { box.innerHTML = '<tr><td colspan="5" class="empty">Could not read the pool right now. Try again in a moment.</td></tr>'; console.warn('providers', e); }
     finally { btn.disabled = false; }
   }
-  if (window.AFP_TEST) window.AFPProvidersTest = { providerAccounts, providerRows, pairKey };
+  if (window.AFP_TEST === true) window.AFPProvidersTest = { providerAccounts, providerRows, pairKey };
 
   // ---------------- Pool chart (candles, volume, simple drawing tools) ----------------
   let chart = null, candles = null, volume = null, priceLine = null, CHS = {}, invert = false, drawn = false, busy = false;
