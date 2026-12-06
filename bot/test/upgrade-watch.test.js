@@ -244,6 +244,6 @@ test('a failing Baskets check still lets the pool be checked, counts as a failed
   assert.deepStrictEqual(asked, [POOL, BK]);
   assert.ok(mails.some(m => m.title === 'Pool upgrade watch is ON'), 'the pool was still checked');
   const broken = mails.find(m => /NOT working/.test(m.title));
-  assert.ok(broken && broken.title === 'Baskets upgrade watch is NOT working' && /Baskets: node down/.test(broken.body), JSON.stringify(mails.map(m => m.title)));
+  assert.ok(broken && broken.title === 'Baskets upgrade watch is NOT working' && /Baskets contract/.test(broken.body) && !/node down/.test(broken.body), JSON.stringify(mails.map(m => m.title)));
   assert.ok(Date.now() - bot.upgradeOkAt > 3600e3, 'not counted as a good check');
 });

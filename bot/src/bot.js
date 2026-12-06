@@ -1069,7 +1069,7 @@ class Bot {
       this.upgradeOkAt = Date.now();
     } catch (e) {
       this.logEvery('upgrade-watch', 3600e3, 'upgrade watch check failed (will retry): ' + e.message);
-      if (Date.now() - this.upgradeOkAt > 3600e3) await this.notifier.send('alert', 'upgrade-watch-broken', /^Pool:/m.test(e.message) || !/Baskets:/.test(e.message) ? 'Pool upgrade watch is NOT working' : 'Baskets upgrade watch is NOT working', `The bot could not check the pool or Baskets contract for upgrades, or could not email you about one, for over an hour (last error: ${String(e.message).slice(0, 200)}). Check the bot window and its internet connection.`, 6 * 3600e3).catch(() => {});
+      if (Date.now() - this.upgradeOkAt > 3600e3) { const which = /^Pool:/m.test(e.message) || !/Baskets:/.test(e.message) ? 'Pool' : 'Baskets'; await this.notifier.send('alert', 'upgrade-watch-broken', which + ' upgrade watch is NOT working', `The bot could not check the ${which === 'Pool' ? 'pool' : 'Baskets'} contract for upgrades, or could not email you about one, for over an hour. The error itself is only in the bot window and bot.log (never in this email: alert emails can become public, and a node error can carry the node's address or key). Check the bot window and its internet connection.`, 6 * 3600e3).catch(() => {}); }
     } finally { this.upgradeBusy = false; }
   }
   async upgradeWatch(t = this.upgradeTargets()[0]) {
