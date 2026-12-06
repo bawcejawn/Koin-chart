@@ -412,7 +412,7 @@
     const fee = Math.round(num('pfFee') * 100), os = Math.round(num('pfOwner') * 100);
     if (!(fee >= 1 && fee <= 300)) throw new Error('The pool fee must be between 0.01% and 3%.');
     if (!(os >= 0 && os <= 2000)) throw new Error('The owner cut must be between 0% and 20% of the fee.');
-    if (!(await review({ title: `Change the fees of ${a}/${b}`, intro: 'Takes effect from the next trade. You can change it again any time, within the caps.', rows: [['Pool fee', `${p.fee / 100}% → ${fee / 100}%`], ['Owner cut of the fee', `${(p.os ?? 1000) / 100}% → ${os / 100}%`], ['LPs earn', `${+(fee / 100 * (1 - os / 10000)).toFixed(4)}% of every trade`]] }))) return;
+    if (!(await review({ title: `Change the fees of ${a}/${b}`, intro: 'Takes effect from the next trade. You can change it again any time, within the caps.', rows: [['Pool fee', `${p.fee / 100}% → ${fee / 100}%`], ['Owner cut of the fee', `${(p.os ?? 1000) / 100}% → ${os / 100}%`], ['LPs get', `${+(fee / 100 * (1 - os / 10000)).toFixed(4)}% of every trade`]] }))) return;
     await send([await op(pool, 'set_pool_fees', { token_a: T[p.A].id, token_b: T[p.B].id, fee_bps: fee, owner_share_bps: os })], `Set fees ${a}/${b} to ${fee / 100}% / ${os / 100}%`);
   }
   async function doPause() {

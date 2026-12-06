@@ -221,7 +221,7 @@
       $('incTokens').innerHTML = [['Aggregator fees', tot.agg], ['Owner cut', tot.cut], ['Bot loops', tot.loop]]
         .map(([lab, m]) => `<div><b>${lab}:</b> ${fmtTokens(m, A)}</div>`).join('');
       const short = !bh.complete ? ` The bot wallet has a lot of history: only back to ${date(Math.min(...[...agg, ...loop].map(x => x.t).filter(Boolean), now))} was read, so older days may show less.` : '';
-      $('incNow').textContent = `Fees = aggregator fees. Days run midnight to midnight on this device's clock. $ = today's Koinos prices (point at or hold a $ to see the tokens); * = also holds tokens with no price here, listed under the table. Ethereum swap fees (paid in ETH) are not included. The owner cut is earned at each swap, claimed or not.${short}`;
+      $('incNow').textContent = `Fees = aggregator fees. Days run midnight to midnight on this device's clock. $ = today's Koinos prices (point at or hold a $ to see the tokens); * = also holds tokens with no price here, listed under the table. Ethereum swap fees (paid in ETH) are not included. The owner cut is counted at each swap, claimed or not.${short}`;
 
       const ba = beforeAfter(changes, swaps, now);
       const name = c => `${A.esc(tokenOf(c.a, A).sym)}/${A.esc(tokenOf(c.b, A).sym)}`;
